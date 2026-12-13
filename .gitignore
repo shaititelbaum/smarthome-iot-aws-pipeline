@@ -1,0 +1,31 @@
+# Environment & Secrets (NEVER commit real secrets)
+.env
+*.env
+**/secrets.yaml
+!**/secrets.yaml.example
+!**/.env.example
+
+# Databases, Sessions & Runtime State
+*.db
+*.db-shm
+*.db-wal
+*.session
+*.session-journal
+telegram-download.json
+last_id.txt
+*.log
+
+# WireGuard & TLS Keys
+wireguard_config/
+*.key
+*.pem
+*.crt
+
+# Terraform & Python Virtualenvs
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/.terraform.lock.hcl
+venv/
+__pycache__/
+.DS_Store

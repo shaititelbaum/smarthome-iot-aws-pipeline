@@ -1,0 +1,3 @@
+boto3>=1.34.0
+paho-mqtt>=2.0.0
+telethon>=1.36.0

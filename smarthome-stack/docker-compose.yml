@@ -1,0 +1,37 @@
+# ==============================================================================
+# IoT & Smart Home Stack (Home Assistant, Eclipse Mosquitto MQTT, ESPHome)
+# Orchestrates 4 custom ESP32-S3 dual-UART mmWave radar & I2S voice nodes.
+# ==============================================================================
+
+services:
+  homeassistant:
+    container_name: homeassistant
+    image: ghcr.io/home-assistant/home-assistant:stable
+    volumes:
+      - /home/shai/smarthome/hass_config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    restart: unless-stopped
+    privileged: true
+    network_mode: host
+
+  mosquitto:
+    container_name: mosquitto
+    image: eclipse-mosquitto:latest
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - /home/shai/smarthome/mosquitto/config:/mosquitto/config
+      - /home/shai/smarthome/mosquitto/data:/mosquitto/data
+      - /home/shai/smarthome/mosquitto/log:/mosquitto/log
+    restart: unless-stopped
+
+  esphome:
+    container_name: esphome
+    image: ghcr.io/esphome/esphome
+    volumes:
+      - /home/shai/smarthome/esphome:/config
+      - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped
+    network_mode: host

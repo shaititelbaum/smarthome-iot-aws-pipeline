@@ -1,0 +1,98 @@
+# ==============================================================================
+# Declarative Hardware-as-Code: ESP32-S3 Multi-Radar & Voice Assistant Node
+# Fleet: Deployed across 4 room nodes (node-1.yaml .. node-4.yaml)
+# Features:
+#   - ESP-IDF framework on ESP32-S3
+#   - Dual 256,000-baud hardware UART buses driving LD2450 (multi-target X/Y tracking)
+#     and LD2410C (still/sleeping micro-motion presence)
+#   - INMP441 I2S digital microphone for local Home Assistant voice pipelines
+# ==============================================================================
+
+esphome:
+  name: node-1
+  friendly_name: Node 1
+  min_version: 2026.4.0
+  name_add_mac_suffix: false
+
+esp32:
+  variant: esp32s3
+  framework:
+    type: esp-idf
+
+logger:
+api:
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# 1. DUAL HARDWARE UART BUSES (256,000 BAUD)
+uart:
+  # Bus 1: Hi-Link LD2450 Multi-Target 24GHz mmWave Radar
+  - id: uart_ld2450
+    tx_pin: GPIO17
+    rx_pin: GPIO16
+    baud_rate: 256000
+    rx_buffer_size: 1024
+    parity: NONE
+    stop_bits: 1
+
+  # Bus 2: Hi-Link LD2410C Static/Breathing Presence 24GHz mmWave Radar
+  - id: uart_ld2410
+    tx_pin: GPIO5
+    rx_pin: GPIO4
+    baud_rate: 256000
+    parity: NONE
+    stop_bits: 1
+
+# 2. RADAR INITIALIZATION
+ld2450:
+  id: ld2450_radar
+  uart_id: uart_ld2450
+
+ld2410:
+  id: ld2410_radar
+  uart_id: uart_ld2410
+
+# 3. I2S DIGITAL MICROPHONE & VOICE ASSISTANT
+i2s_audio:
+  - id: i2s_bus
+    i2s_lrclk_pin: GPIO2   # WS
+    i2s_bclk_pin: GPIO42   # SCK
+
+microphone:
+  - platform: i2s_audio
+    id: inmp441_mic
+    i2s_audio_id: i2s_bus
+    i2s_din_pin: GPIO1     # SD
+    adc_type: external
+    pdm: false
+    channel: left
+
+voice_assistant:
+  microphone: inmp441_mic
+
+# 4. ONBOARD RGB STATUS LED (WS2812 on GPIO 48)
+light:
+  - platform: esp32_rmt_led_strip
+    rgb_order: GRB
+    pin: GPIO48
+    num_leds: 1
+    chipset: ws2812
+    name: "Status Light"
+
+# 5. BINARY OCCUPANCY TELEMETRY SENSORS
+binary_sensor:
+  - platform: ld2450
+    ld2450_id: ld2450_radar
+    has_target:
+      name: "Room Tracking Target"
+
+  - platform: ld2410
+    ld2410_id: ld2410_radar
+    has_target:
+      name: "Still Occupancy Presence"
+    has_still_target:
+      name: "Still Sleeping Presence"

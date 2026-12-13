@@ -1,0 +1,22 @@
+# ==============================================================================
+# Step 3: $0 Local AWS Cloud Emulator (LocalStack)
+# Emulates AWS S3 (with Glacier Lifecycle policies), Kinesis Data Streams,
+# DynamoDB, and IAM locally on port 4566 with ZERO AWS billing risk.
+# ==============================================================================
+
+services:
+  localstack:
+    container_name: localstack_aws_emulator
+    image: localstack/localstack:latest
+    ports:
+      - "127.0.0.1:4566:4566"
+    environment:
+      - SERVICES=s3,kinesis,dynamodb,iam,sts
+      - DEFAULT_REGION=il-central-1
+      - DEBUG=0
+    volumes:
+      - localstack_data:/var/lib/localstack
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  localstack_data:
