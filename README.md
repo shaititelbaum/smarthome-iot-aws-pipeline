@@ -7,7 +7,7 @@
 
 A hardware-to-cloud IoT telemetry and disaster recovery pipeline connecting **4 custom ESP32-S3 dual-radar sensor nodes** (`ESPHome` + `Mosquitto MQTT` + `Home Assistant`) to an **"AWS-Ready" cloud architecture** (**Terraform + Kinesis Data Streams + DynamoDB + S3 Glacier Lifecycle + Least-Privilege IAM**), developed and validated locally at **$0.00 cost** using **LocalStack**.
 
-> Companion repository to **[`pi-edge-homelab-iac`](../pi-edge-homelab-iac)** (bare-metal Linux infrastructure, Ansible, hybrid NFSv4 storage tiering, self-healing networking, and Prometheus/Grafana observability).
+> Companion repository to **[`pi-edge-homelab-iac`](https://github.com/shaititelbaum/pi-edge-homelab-iac)** (bare-metal Linux infrastructure, Ansible, hybrid NFSv4 storage tiering, self-healing networking, and Prometheus/Grafana observability).
 
 ---
 
