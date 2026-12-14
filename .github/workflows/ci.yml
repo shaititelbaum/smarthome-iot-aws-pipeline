@@ -1,0 +1,64 @@
+name: CI - Security, Terraform & IoT Pipeline Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan git history for leaked secrets
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --verbose
+
+  terraform-and-code-checks:
+    name: Terraform, Docker Compose, YAML & Python Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform Format & Validate
+        working-directory: aws-bridge/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false
+          terraform validate
+
+      - name: Install yamllint & Checkov (IaC Security Scan)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y yamllint
+          pip install --quiet checkov
+
+      - name: Run Checkov IaC Security Scan
+        run: |
+          checkov -d aws-bridge/terraform --quiet --soft-fail
+
+      - name: Validate YAML syntax (yamllint)
+        run: |
+          yamllint -d "{extends: relaxed, rules: {line-length: disable}}" smarthome-stack/ .github/
+
+      - name: Validate Docker Compose configurations
+        run: |
+          docker compose --env-file .env.example -f smarthome-stack/docker-compose.yml config -q
+          docker compose --env-file .env.example -f aws-bridge/docker-compose.localstack.yml config -q
+
+      - name: Validate Python MQTT-to-Kinesis bridge syntax
+        run: |
+          python3 -m py_compile aws-bridge/mqtt_to_kinesis.py
