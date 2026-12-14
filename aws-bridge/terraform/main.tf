@@ -185,9 +185,9 @@ resource "aws_iam_policy" "pi_edge_agent_policy" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "AllowOffsiteBackupUploadOnly"
-        Effect   = "Allow"
-        Action   = ["s3:PutObject", "s3:ListBucket"]
+        Sid    = "AllowOffsiteBackupUploadOnly"
+        Effect = "Allow"
+        Action = ["s3:PutObject", "s3:ListBucket"]
         Resource = [
           aws_s3_bucket.homelab_dr_backups.arn,
           "${aws_s3_bucket.homelab_dr_backups.arn}/*"
