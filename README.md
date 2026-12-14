@@ -4,6 +4,7 @@
 ![Terraform](https://img.shields.io/badge/Terraform-AWS_%2F_LocalStack-purple)
 ![Python](https://img.shields.io/badge/Python-boto3_%2F_MQTT-blue)
 ![AWS](https://img.shields.io/badge/AWS-Kinesis_%7C_DynamoDB_%7C_S3_Glacier-orange)
+[![CI - Security, Terraform & IoT Pipeline Checks](https://github.com/shaititelbaum/smarthome-iot-aws-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/shaititelbaum/smarthome-iot-aws-pipeline/actions/workflows/ci.yml)
 
 A hardware-to-cloud IoT telemetry and disaster recovery pipeline connecting **4 custom ESP32-S3 dual-radar sensor nodes** (`ESPHome` + `Mosquitto MQTT` + `Home Assistant`) to an **"AWS-Ready" cloud architecture** (**Terraform + Kinesis Data Streams + DynamoDB + S3 Glacier Lifecycle + Least-Privilege IAM**), developed and validated locally at **$0.00 cost** using **LocalStack**.
 
@@ -63,6 +64,9 @@ smarthome-iot-aws-pipeline/
 ├── README.md
 ├── .env.example
 ├── .gitignore
+├── .github/
+│   └── workflows/
+│       └── ci.yml                     # Gitleaks secret scan, Terraform fmt/validate, Checkov, Compose & Python
 ├── iot-esphome/
 │   ├── node-1.yaml                    # ESP32-S3 dual-UART mmWave radar + I2S mic config
 │   └── secrets.yaml.example
