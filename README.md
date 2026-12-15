@@ -104,11 +104,33 @@ cd terraform
 terraform init
 terraform apply -auto-approve
 
-# 3. Stream 4-node ESP32 radar events into Kinesis & DynamoDB
+# 3. Stream 4-node ESP32 radar events into Kinesis, DynamoDB & optional Slack
 cd ..
+cp ../.env.example ../.env   # Optional: add SLACK_WEBHOOK_URL for live Slack alerts
 pip3 install -r requirements.txt
 python3 mqtt_to_kinesis.py --demo
 ```
+
+---
+
+## ☁️ Deploying to Real AWS (1-Variable Switch)
+
+Every Terraform resource and `boto3` call in this repo targets standard AWS APIs—only the endpoint switches between LocalStack (`http://localhost:4566`) and real AWS:
+
+```bash
+# 1. Authenticate with AWS CLI (IAM user / SSO, never root)
+aws configure
+
+# 2. Provision on real AWS (use a globally unique S3 bucket name)
+cd aws-bridge/terraform
+terraform apply -var="use_localstack=false" -var="dr_bucket_name=shai-homelab-dr-backups-prod"
+
+# 3. Clear AWS_ENDPOINT_URL in .env and run the bridge
+cd ..
+AWS_ENDPOINT_URL="" python3 mqtt_to_kinesis.py --demo
+```
+
+> **Cost Note:** S3, DynamoDB (`PAY_PER_REQUEST`), SSM Standard, IAM, and the first 10 CloudWatch alarms fall under `$0`/Free Tier low-usage pricing, while a provisioned Kinesis shard costs `~$0.015/hr` (`~$11/month`) if left running 24/7—run `terraform destroy -var="use_localstack=false" -var="dr_bucket_name=..."` after testing.
 
 ---
 

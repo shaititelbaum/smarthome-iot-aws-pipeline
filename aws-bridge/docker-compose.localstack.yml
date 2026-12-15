@@ -7,7 +7,7 @@
 services:
   localstack:
     container_name: localstack_aws_emulator
-    image: localstack/localstack:latest
+    image: localstack/localstack:4.0
     ports:
       - "127.0.0.1:4566:4566"
     environment:
