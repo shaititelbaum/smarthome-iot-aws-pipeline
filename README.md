@@ -47,6 +47,48 @@ flowchart LR
 
 ---
 
+## 🔄 S3 Disaster Recovery Lifecycle & CloudWatch Observability
+
+```mermaid
+flowchart LR
+    Pi["Pi / NAS Nightly Snapshot\n(backup_to_nas.sh)"] -->|S3 PutObject| S3_Std["S3 Standard\n(Days 0–7: Active Restore)"]
+    S3_Std -->|Day 7 Transition| S3_IA["S3 Standard-IA\n(Days 7–30: Infrequent Access)"]
+    S3_IA -->|Day 30 Transition| S3_Glacier["S3 Glacier Flexible Retrieval\n(Days 30–90: Cold Archive)"]
+    S3_Glacier -->|Day 90| S3_Exp["Auto-Expiration\n(Cost Control)"]
+
+    Kinesis["Kinesis Stream\n(1 Shard)"] -->|WriteProvisionedThroughputExceeded > 0| CW_K["CloudWatch Alarm\n(smarthome-kinesis-throttling)"]
+    DDB["DynamoDB\n(PAY_PER_REQUEST)"] -->|UserErrors > 0| CW_D["CloudWatch Alarm\n(smarthome-dynamodb-write-errors)"]
+    Worker["mqtt_to_kinesis.py"] -->|High-Signal ON Events| Slack["Slack Webhook\n(#smarthome-alerts)"]
+```
+
+---
+
+## 🛠️ Real-World Engineering Case Studies (`Problem -> Fix`)
+
+1. **Standard PIR Motion Sensors Fail on Still Occupants $\rightarrow$ Dual-Radar Sensor Fusion (`LD2450` + `LD2410C`):**
+   * **Problem:** Standard infrared (PIR) sensors only detect large heat movement—so lights turn off while sitting at a desk or sleeping, and single-radar setups struggle to balance wide X/Y tracking with micro-motion breathing detection.
+   * **Fix:** Dedicated **dual 256,000-baud hardware UART buses** on each ESP32-S3 pairing an `LD2450` (multi-target X/Y zone tracking) with an `LD2410C` (sub-millimeter static/breathing presence), with per-gate sensitivity & timeout tuning exposed in ESPHome.
+2. **Fleet Configuration Drift Across 4 Rooms $\rightarrow$ DRY `packages:` + `substitutions:` Hardware-as-Code:**
+   * **Problem:** Copying 95+ lines of `ESP-IDF` YAML across `node-1`..`node-4` causes pinout/firmware drift whenever a sensor parameter changes.
+   * **Fix:** Extracted one shared blueprint ([`iot-esphome/common/dual-radar-base.yaml`](iot-esphome/common/dual-radar-base.yaml)) included via ESPHome `packages:` + `substitutions:`, so each room node only declares `node_name` and `friendly_name`.
+3. **Cloud Outages & Silent Pipeline Failures $\rightarrow$ Local MQTT Edge + Kinesis Ordering + CloudWatch Alarms:**
+   * **Problem:** Sending microcontroller telemetry straight to AWS over HTTP fails during WAN drops, and a single Kinesis shard (`1,000 rec/s`) can silently throttle if a sensor loops.
+   * **Fix:** **Mosquitto MQTT** keeps local Home Assistant automations running offline at `<5 ms`; `mqtt_to_kinesis.py` streams ordered per-node events (`PartitionKey = node_id`) to Kinesis + DynamoDB, while **CloudWatch Metric Alarms** immediately flag Kinesis throttling and DynamoDB write errors.
+4. **Surprise AWS Cloud Bills During Dev & Long-Term Backups $\rightarrow$ `$0` LocalStack + SSM + S3 Glacier Tiering:**
+   * **Problem:** Running Kinesis 24/7 during development costs `~$11/month`, and keeping nightly Pi/NAS snapshots in S3 Standard indefinitely wastes storage budget.
+   * **Fix:** Full local parity at **`$0.00`** via **LocalStack 4.0** + **SSM Parameter Store (Standard)** toggled by `use_localstack = true`, paired with automated S3 lifecycle transitions (`Standard` $\rightarrow$ `Standard-IA` at 7d $\rightarrow$ `Glacier` at 30d $\rightarrow$ `Expire` at 90d).
+
+---
+
+## 🌍 Real-World Use Cases & Deployment Topologies
+
+* **Non-Intrusive Elderly & Health Monitoring (Privacy-First):** Tracks breathing/sleeping presence (`Still Sleeping Presence`) and prolonged room inactivity using 24GHz mmWave radar—**no cameras required**—with real-time Slack alerts for anomalous events.
+* **Home Security & Perimeter Presence:** Combines `LD2450` multi-target X/Y zone tracking with `INMP441` I2S voice/wake triggers to fire instant `#smarthome-alerts` Slack notifications when armed/away.
+* **True Occupancy Energy Automation:** Distinguishes *empty room* vs. *person sitting still at a desk*, eliminating false shutoffs for HVAC and lighting.
+* **Flexible Mounting & Sensitivity Tuning:** Supports wall/corner mounting (using `LD2450` X/Y coordinates for zone exclusion like fans/curtains) or ceiling/bedside mounting (using `LD2410C` static gate thresholds tuned via ESPHome).
+
+---
+
 ## 🔧 Engineering Highlights
 
 1. **DRY Declarative Hardware-as-Code (`iot-esphome/`):**
