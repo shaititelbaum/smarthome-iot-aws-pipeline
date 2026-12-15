@@ -32,12 +32,14 @@ flowchart LR
         ESP -->|Telemetry| MQTT --> HA
     end
 
-    subgraph AWS_Cloud["3. AWS Hybrid-Cloud Bridge (Terraform + LocalStack $0)"]
-        Worker["mqtt_to_kinesis.py\n(Python boto3)"]
+    subgraph AWS_Cloud["3. AWS Hybrid-Cloud Bridge (Modular Terraform + LocalStack $0)"]
+        Worker["mqtt_to_kinesis.py\n(Python boto3 + Optional Slack)"]
+        SSM["AWS SSM Parameter Store\n(/smarthome/* @ $0 Standard)"]
         Kinesis["Amazon Kinesis Data Stream\n(smarthome-radar-telemetry)"]
         DDB["Amazon DynamoDB\n(RadarOccupancyEvents)"]
         S3["Amazon S3 DR Bucket\nStandard -> IA (7d) -> Glacier (30d) -> Expire (90d)"]
         IAM["Least-Privilege IAM Policy\n(PiEdgeHomelabAgentPolicy)"]
+        SSM -.->|Config| Worker
         MQTT -->|Subscribe| Worker -->|PutRecord| Kinesis
         Worker -->|PutItem| DDB
     end
@@ -47,12 +49,12 @@ flowchart LR
 
 ## 🔧 Engineering Highlights
 
-1. **Declarative Hardware-as-Code (`iot-esphome/node-1.yaml`):**
-   * Standard PIR motion sensors fail when occupants are sitting still or sleeping. Each of the 4 **ESP32-S3** nodes runs `ESP-IDF` firmware configured declaratively in YAML with **dual 256,000-baud hardware UART buses** driving both an `LD2450` multi-target tracking radar and an `LD2410C` micro-motion/breathing radar, plus an `INMP441` I2S digital microphone.
-2. **Real-Time IoT Streaming (`aws-bridge/mqtt_to_kinesis.py`):**
-   * Subscribes to live MQTT occupancy topics on the Raspberry Pi broker (`192.168.50.199:1883`) and streams JSON telemetry into an **Amazon Kinesis Data Stream** (partitioned by `node_id`) while persisting the latest room state in **Amazon DynamoDB**.
-3. **Terraform Cloud IaC & S3 Glacier Lifecycle (`aws-bridge/terraform/main.tf`):**
-   * Provisions the Kinesis stream, DynamoDB table, least-privilege IAM policy, and an encrypted/versioned **S3 Disaster Recovery bucket** with a lifecycle policy transitioning Pi/NAS snapshots (`Standard` $\rightarrow$ `Standard-IA` at 7d $\rightarrow$ `Glacier` at 30d $\rightarrow$ `Expiration` at 90d).
+1. **DRY Declarative Hardware-as-Code (`iot-esphome/`):**
+   * Standard PIR motion sensors fail when occupants are sitting still or sleeping. Using ESPHome's **`packages:` + `substitutions:`** pattern, one shared blueprint (`common/dual-radar-base.yaml`) defines the **ESP32-S3** `ESP-IDF` firmware—**dual 256,000-baud hardware UART buses** driving an `LD2450` multi-target tracking radar and an `LD2410C` micro-motion/breathing radar, plus an `INMP441` I2S digital microphone—so scaling across all 4 room nodes (`node-1`..`node-4`) requires zero duplicated YAML.
+2. **Real-Time IoT Streaming & Opt-In Alerting (`aws-bridge/mqtt_to_kinesis.py`):**
+   * Loads runtime configuration from **$0 AWS SSM Parameter Store** (`/smarthome/*`, with `.env` fallback), subscribes to live MQTT occupancy topics on the Raspberry Pi broker (`192.168.50.199:1883`), streams JSON telemetry into an **Amazon Kinesis Data Stream** (partitioned by `node_id`), persists room state in **Amazon DynamoDB**, and optionally sends **Slack webhook** alerts for high-signal occupancy/voice events.
+3. **Modular Terraform Cloud IaC & S3 Glacier Lifecycle (`aws-bridge/terraform/`):**
+   * Organized into reusable modules (`modules/s3_dr`, `modules/telemetry_pipeline`, `modules/iam_ssm`) provisioning the Kinesis stream, DynamoDB table, SSM Parameter Store config, least-privilege IAM policy, and an encrypted/versioned **S3 Disaster Recovery bucket** with a lifecycle policy (`Standard` $\rightarrow$ `Standard-IA` at 7d $\rightarrow$ `Glacier` at 30d $\rightarrow$ `Expiration` at 90d).
    * Toggles cleanly between **$0 local AWS emulation (`use_localstack = true`)** and real AWS via a single Terraform variable.
 
 ---
@@ -68,16 +70,24 @@ smarthome-iot-aws-pipeline/
 │   └── workflows/
 │       └── ci.yml                     # Gitleaks secret scan, Terraform fmt/validate, Checkov, Compose & Python
 ├── iot-esphome/
-│   ├── node-1.yaml                    # ESP32-S3 dual-UART mmWave radar + I2S mic config
+│   ├── common/
+│   │   └── dual-radar-base.yaml       # DRY ESP32-S3 dual-UART mmWave + I2S mic blueprint
+│   ├── node-1.yaml                    # Parameterized fleet node (`substitutions:` + `packages:`)
 │   └── secrets.yaml.example
 ├── smarthome-stack/
 │   └── docker-compose.yml             # Home Assistant, Mosquitto MQTT, ESPHome
 └── aws-bridge/
-    ├── docker-compose.localstack.yml  # $0 Local AWS Emulator (S3, Kinesis, DynamoDB, IAM)
+    ├── docker-compose.localstack.yml  # $0 Local AWS Emulator (S3, Kinesis, DynamoDB, IAM, SSM)
     ├── requirements.txt               # boto3, paho-mqtt
-    ├── mqtt_to_kinesis.py             # MQTT -> Kinesis & DynamoDB Python bridge
+    ├── mqtt_to_kinesis.py             # MQTT -> Kinesis, DynamoDB & Slack bridge (SSM-configured)
     └── terraform/
-        └── main.tf                    # S3 Glacier Lifecycle, Kinesis, DynamoDB, IAM
+        ├── main.tf                    # Root module wiring s3_dr, telemetry_pipeline & iam_ssm
+        ├── variables.tf
+        ├── outputs.tf
+        └── modules/
+            ├── s3_dr/main.tf          # Encrypted S3 DR bucket + 7d/30d/90d Glacier lifecycle
+            ├── telemetry_pipeline/main.tf # Kinesis Data Stream + DynamoDB PAY_PER_REQUEST
+            └── iam_ssm/main.tf        # Least-privilege IAM policy + $0 SSM Parameter Store
 ```
 
 ---
@@ -99,3 +109,12 @@ cd ..
 pip3 install -r requirements.txt
 python3 mqtt_to_kinesis.py --demo
 ```
+
+---
+
+## 🧠 Architectural Decisions & Trade-offs
+
+* **Region Selection (`il-central-1` vs. `us-east-1`):** Configured `il-central-1` (Tel Aviv) for low-latency Israeli smart-home telemetry (~5–15 ms vs. ~150+ ms to `us-east-1`). For non-latency-sensitive production workloads, `us-east-1` or `eu-west-1` would be preferred for lower per-unit pricing and earliest AWS service availability.
+* **MQTT at the Edge vs. Kinesis in the Cloud (vs. SNS/SQS):** Microcontrollers cannot run heavy `boto3` SigV4 requests reliably or survive WAN outages. **Mosquitto MQTT** (the local equivalent of **AWS IoT Core**) handles ultra-lightweight local pub/sub on the Pi, while **Kinesis Data Streams** handles ordered (`PartitionKey = node_id`), replayable cloud ingestion—unlike **SQS** (point-to-point job queue, deleted after read) or **SNS** (fire-and-forget push fan-out).
+* **$0 SSM Parameter Store vs. Secrets Manager:** Runtime parameters (`/smarthome/*`) use **AWS SSM Parameter Store (Standard)**, which is **$0.00/month** in real AWS and supported natively in LocalStack—avoiding Secrets Manager's per-secret monthly fee for non-rotating config.
+* **Serverless Regional Services vs. VPC/Subnets:** S3, Kinesis, DynamoDB, SSM, and IAM are regional/serverless AWS services that do not live inside a VPC, so provisioning empty VPC subnets is intentionally omitted. Remote edge access to the Pi stays off the public internet via the **WireGuard/Tailscale** zero-trust mesh managed in [`pi-edge-homelab-iac`](https://github.com/shaititelbaum/pi-edge-homelab-iac).

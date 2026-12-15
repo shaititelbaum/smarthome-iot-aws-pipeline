@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """
-Edge-to-Cloud IoT Telemetry Bridge (Mosquitto MQTT -> AWS Kinesis & DynamoDB)
+Edge-to-Cloud IoT Telemetry Bridge (Mosquitto MQTT -> AWS Kinesis, DynamoDB & Slack)
 Connects the Raspberry Pi's 4 ESP32-S3 dual-radar nodes (LD2450 + LD2410C)
-to an AWS Kinesis Data Stream and DynamoDB table (via LocalStack or real AWS).
+to an AWS Kinesis Data Stream and DynamoDB table (via LocalStack or real AWS),
+reading runtime config from AWS SSM Parameter Store (with .env fallback)
+and sending optional Slack alerts when SLACK_WEBHOOK_URL is configured.
 
 Usage:
   # Run a quick verification test sending radar events from all 4 ESP32 nodes:
@@ -16,7 +18,9 @@ import datetime
 import json
 import os
 import time
+import urllib.request
 import boto3
+from botocore.exceptions import BotoCoreError, ClientError
 
 AWS_ENDPOINT_URL = os.environ.get("AWS_ENDPOINT_URL", "http://localhost:4566")
 AWS_REGION = os.environ.get("AWS_DEFAULT_REGION", "il-central-1")
@@ -24,6 +28,9 @@ KINESIS_STREAM = os.environ.get("KINESIS_STREAM_NAME", "smarthome-radar-telemetr
 DYNAMODB_TABLE = os.environ.get("DYNAMODB_TABLE_NAME", "RadarOccupancyEvents")
 MQTT_BROKER = os.environ.get("MQTT_BROKER_HOST", "192.168.50.199")
 MQTT_PORT = int(os.environ.get("MQTT_BROKER_PORT", "1883"))
+SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL", "").strip()
+
+ALERT_TRIGGERS = ("tracking_target", "voice_assistant", "alert")
 
 
 def get_aws_clients():
@@ -35,9 +42,53 @@ def get_aws_clients():
     if AWS_ENDPOINT_URL:
         kwargs["endpoint_url"] = AWS_ENDPOINT_URL
 
+    ssm = boto3.client("ssm", **kwargs)
+    load_ssm_config(ssm)
+
     kinesis = boto3.client("kinesis", **kwargs)
     dynamodb = boto3.resource("dynamodb", **kwargs)
     return kinesis, dynamodb.Table(DYNAMODB_TABLE)
+
+
+def load_ssm_config(ssm_client) -> None:
+    """Load runtime config from $0 AWS SSM Parameter Store with .env fallback."""
+    global KINESIS_STREAM, DYNAMODB_TABLE, MQTT_BROKER
+    try:
+        resp = ssm_client.get_parameters_by_path(Path="/smarthome", Recursive=True)
+        params = {p["Name"]: p["Value"] for p in resp.get("Parameters", [])}
+        if "/smarthome/kinesis/stream_name" in params:
+            KINESIS_STREAM = params["/smarthome/kinesis/stream_name"]
+        if "/smarthome/dynamodb/table_name" in params:
+            DYNAMODB_TABLE = params["/smarthome/dynamodb/table_name"]
+        if "/smarthome/mqtt/broker_host" in params:
+            MQTT_BROKER = params["/smarthome/mqtt/broker_host"]
+        if params:
+            print(f"[SSM] Loaded {len(params)} parameters from /smarthome/*")
+    except (BotoCoreError, ClientError):
+        pass
+
+
+def send_slack_alert(node_id: str, sensor_type: str, state: str) -> None:
+    """Send an opt-in Slack webhook notification for high-signal occupancy/voice events."""
+    if not SLACK_WEBHOOK_URL or state != "ON":
+        return
+    if not any(trigger in sensor_type for trigger in ALERT_TRIGGERS):
+        return
+
+    body = json.dumps({
+        "text": f":satellite_antenna: *SmartHome IoT Alert* | `{node_id}` | `{sensor_type}` = *{state}*"
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        SLACK_WEBHOOK_URL,
+        data=body,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5):
+            print(f"[SLACK] Alert delivered for {node_id}/{sensor_type}")
+    except Exception as exc:
+        print(f"[SLACK WARN] Failed to deliver alert: {exc}")
 
 
 def publish_telemetry_event(kinesis_client, ddb_table, node_id: str, sensor_type: str, state: str) -> None:
@@ -61,6 +112,9 @@ def publish_telemetry_event(kinesis_client, ddb_table, node_id: str, sensor_type
     # 2. Persist state in DynamoDB
     ddb_table.put_item(Item=payload)
     print(f"[KINESIS -> {shard_id}] {node_id} | {sensor_type} = {state} (persisted to DynamoDB)")
+
+    # 3. Optional Slack notification
+    send_slack_alert(node_id, sensor_type, state)
 
 
 def run_demo_mode() -> None:
