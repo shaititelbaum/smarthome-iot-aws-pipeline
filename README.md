@@ -86,7 +86,7 @@ flowchart LR
 ## 🌍 Real-World Use Cases & Deployment Topologies
 
 * **Non-Intrusive Elderly & Health Monitoring (Privacy-First):** Tracks breathing/sleeping presence (`Still Sleeping Presence`) and prolonged room inactivity using 24GHz mmWave radar—**no cameras required**—with real-time Slack alerts for anomalous events.
-* **Home Security & Perimeter Presence:** Combines `LD2450` multi-target X/Y zone tracking with `INMP441` I2S voice/wake triggers to fire instant `#smarthome-alerts` Slack notifications when armed/away.
+* **Home Security & Acoustic + Radar Correlation:** Combines `LD2450` multi-target X/Y zone tracking with `INMP441` I2S voice/wake triggers to fire instant `#smarthome-alerts` Slack notifications when armed/away. *(Planned acoustic extension on the same 24-bit I2S hardware: pairing sudden high-dB / loud-noise thresholds—such as forced entry, glass break, or shouting/distress—with simultaneous `LD2450`/`LD2410C` radar occupancy to eliminate false alarms and detect real security or safety incidents.)*
 * **True Occupancy Energy Automation:** Distinguishes *empty room* vs. *person sitting still at a desk*, eliminating false shutoffs for HVAC and lighting.
 * **Flexible Mounting & Sensitivity Tuning:** Supports wall/corner mounting (using `LD2450` X/Y coordinates for zone exclusion like fans/curtains) or ceiling/bedside mounting (using `LD2410C` static gate thresholds tuned via ESPHome).
 

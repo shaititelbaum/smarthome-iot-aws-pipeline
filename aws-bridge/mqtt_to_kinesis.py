@@ -30,7 +30,7 @@ MQTT_BROKER = os.environ.get("MQTT_BROKER_HOST", "192.168.50.199")
 MQTT_PORT = int(os.environ.get("MQTT_BROKER_PORT", "1883"))
 SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL", "").strip()
 
-ALERT_TRIGGERS = ("tracking_target", "voice_assistant", "alert")
+ALERT_TRIGGERS = ("tracking_target", "voice_assistant", "alert", "noise", "sound", "db")
 
 
 def get_aws_clients():
