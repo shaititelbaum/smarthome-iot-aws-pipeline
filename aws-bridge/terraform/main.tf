@@ -28,12 +28,14 @@ provider "aws" {
   dynamic "endpoints" {
     for_each = var.use_localstack ? [1] : []
     content {
-      s3       = "http://localhost:4566"
-      kinesis  = "http://localhost:4566"
-      dynamodb = "http://localhost:4566"
-      iam      = "http://localhost:4566"
-      sts      = "http://localhost:4566"
-      ssm      = "http://localhost:4566"
+      s3             = "http://localhost:4566"
+      kinesis        = "http://localhost:4566"
+      dynamodb       = "http://localhost:4566"
+      iam            = "http://localhost:4566"
+      sts            = "http://localhost:4566"
+      ssm            = "http://localhost:4566"
+      cloudwatch     = "http://localhost:4566"
+      cloudwatchlogs = "http://localhost:4566"
     }
   }
 }

@@ -77,7 +77,7 @@ smarthome-iot-aws-pipeline/
 ├── smarthome-stack/
 │   └── docker-compose.yml             # Home Assistant, Mosquitto MQTT, ESPHome
 └── aws-bridge/
-    ├── docker-compose.localstack.yml  # $0 Local AWS Emulator (S3, Kinesis, DynamoDB, IAM, SSM)
+    ├── docker-compose.localstack.yml  # $0 Local AWS Emulator (S3, Kinesis, DynamoDB, IAM, SSM, CloudWatch)
     ├── requirements.txt               # boto3, paho-mqtt
     ├── mqtt_to_kinesis.py             # MQTT -> Kinesis, DynamoDB & Slack bridge (SSM-configured)
     └── terraform/
@@ -86,7 +86,7 @@ smarthome-iot-aws-pipeline/
         ├── outputs.tf
         └── modules/
             ├── s3_dr/main.tf          # Encrypted S3 DR bucket + 7d/30d/90d Glacier lifecycle
-            ├── telemetry_pipeline/main.tf # Kinesis Data Stream + DynamoDB PAY_PER_REQUEST
+            ├── telemetry_pipeline/main.tf # Kinesis, DynamoDB PAY_PER_REQUEST & CloudWatch Alarms/Logs
             └── iam_ssm/main.tf        # Least-privilege IAM policy + $0 SSM Parameter Store
 ```
 
