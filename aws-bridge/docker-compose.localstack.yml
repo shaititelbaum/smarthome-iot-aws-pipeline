@@ -11,7 +11,7 @@ services:
     ports:
       - "127.0.0.1:4566:4566"
     environment:
-      - SERVICES=s3,kinesis,dynamodb,iam,sts
+      - SERVICES=s3,kinesis,dynamodb,iam,sts,ssm
       - DEFAULT_REGION=il-central-1
       - DEBUG=0
     volumes:
