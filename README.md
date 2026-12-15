@@ -77,6 +77,9 @@ flowchart LR
 4. **Surprise AWS Cloud Bills During Dev & Long-Term Backups $\rightarrow$ `$0` LocalStack + SSM + S3 Glacier Tiering:**
    * **Problem:** Running Kinesis 24/7 during development costs `~$11/month`, and keeping nightly Pi/NAS snapshots in S3 Standard indefinitely wastes storage budget.
    * **Fix:** Full local parity at **`$0.00`** via **LocalStack 4.0** + **SSM Parameter Store (Standard)** toggled by `use_localstack = true`, paired with automated S3 lifecycle transitions (`Standard` $\rightarrow$ `Standard-IA` at 7d $\rightarrow$ `Glacier` at 30d $\rightarrow$ `Expire` at 90d).
+5. **Analog Mic Noise on Microcontrollers $\rightarrow$ 24-Bit Digital `INMP441` I2S Audio Bus:**
+   * **Problem:** Cheap analog electret mics on ESP32 ADC pins suffer from Wi-Fi RF interference and power-rail hum, breaking wake-word accuracy.
+   * **Fix:** Wired an **INMP441 MEMS microphone** over a dedicated **I2S digital bus** (`WS=GPIO2`, `SCK=GPIO42`, `SD=GPIO1`) directly into ESPHome’s local `voice_assistant` pipeline—enabling private voice commands and Slack wake alerts without cloud audio-recording fees.
 
 ---
 
@@ -86,6 +89,24 @@ flowchart LR
 * **Home Security & Perimeter Presence:** Combines `LD2450` multi-target X/Y zone tracking with `INMP441` I2S voice/wake triggers to fire instant `#smarthome-alerts` Slack notifications when armed/away.
 * **True Occupancy Energy Automation:** Distinguishes *empty room* vs. *person sitting still at a desk*, eliminating false shutoffs for HVAC and lighting.
 * **Flexible Mounting & Sensitivity Tuning:** Supports wall/corner mounting (using `LD2450` X/Y coordinates for zone exclusion like fans/curtains) or ceiling/bedside mounting (using `LD2410C` static gate thresholds tuned via ESPHome).
+
+### Floor Plan Coverage & Sensor Placement
+
+| Living Room & Entryway (Security & Zone Exclusion) | Bedroom & Elderly Health Monitoring (Camera-Free) |
+| :---: | :---: |
+| ![Living Room Floor Plan](docs/images/floorplan-living-room-security.png) | ![Bedroom Elderly Care Floor Plan](docs/images/floorplan-bedroom-elderly-care.png) |
+
+---
+
+## 📐 Hardware Specifications, Coverage & Known Limitations
+
+| Component | Key Specifications & Range | Real-World Role | Known Limitations & Engineering Constraints |
+| :--- | :--- | :--- | :--- |
+| **HLK-LD2450** | 24GHz FMCW, up to **6m** range, **±60° azimuth / ±35° elevation**, tracks **3 targets** (X/Y + velocity) | Multi-target room tracking & exclusion zones | Weaker at detecting completely motionless/sleeping targets; requires line-of-sight (blocked by metal/thick concrete) |
+| **HLK-LD2410C** | 24GHz FMCW, **~5–6m** range, **±60°** cone, **0.75m range gates** (`Gate 0–8`) | Static sitting, micro-motion & breathing (`Still Sleeping Presence`) | Single-zone only (no X/Y multi-target coordinates); requires per-gate sensitivity tuning near ceiling fans/pets |
+| **INMP441 I2S Mic** | Omnidirectional **~3–5m** pickup, **24-bit I2S** digital audio (`61 dBA` SNR) | Local Home Assistant voice pipeline & Slack wake alerts (no analog ADC hum) | Sensitive to 3.3V power rail noise & long jumper wires (`WS/SCK/SD` clock jitter) |
+| **ESP32-S3-N16R8** | Dual-core MCU, dual **256k-baud** hardware UARTs + I2S + Wi-Fi 4 | Edge sensor fusion & OTA firmware (`ESP-IDF`) | **2.4GHz Wi-Fi only** (no 5GHz); shares RF spectrum, mitigated via dedicated IoT SSID |
+| **Kinesis Stream** | `PROVISIONED` (`1` shard): **1 MB/s** or **1,000 records/sec** ingress | Ordered (`node_id`), replayable cloud telemetry | Provisioned shard costs `~$0.015/hr` on real AWS; protected by CloudWatch throttling alarm |
 
 ---
 
