@@ -108,6 +108,16 @@ flowchart LR
 | **ESP32-S3-N16R8** | Dual-core MCU, dual **256k-baud** hardware UARTs + I2S + Wi-Fi 4 | Edge sensor fusion & OTA firmware (`ESP-IDF`) | **2.4GHz Wi-Fi only** (no 5GHz); shares RF spectrum, mitigated via dedicated IoT SSID |
 | **Kinesis Stream** | `PROVISIONED` (`1` shard): **1 MB/s** or **1,000 records/sec** ingress | Ordered (`node_id`), replayable cloud telemetry | Provisioned shard costs `~$0.015/hr` on real AWS; protected by CloudWatch throttling alarm |
 
+### Hardware Build & Live mmWave Calibration
+
+| 1. ESP32-S3-N16R8 MCU | 2. Dual-Radar + I2S Wiring | 3. Custom 3D-Printed Enclosure |
+| :---: | :---: | :---: |
+| <img src="docs/images/hardware-esp32-s3-board.jpg" alt="ESP32-S3-N16R8 DevKit" width="280" /> | <img src="docs/images/hardware-dual-radar-wiring.jpg" alt="Dual-Radar Prototype Wiring" width="280" /> | <img src="docs/images/hardware-3d-enclosure-node.jpg" alt="3D-Printed ESP32-S3 Sensor Node" width="280" /> |
+
+| LD2450 Multi-Target 2D Radar Cone | LD2410C Engineering Mode (Gates 0–8) | Live ESPHome OTA Telemetry Stream |
+| :---: | :---: | :---: |
+| <img src="docs/images/radar-ld2450-tracking.png" alt="LD2450 Live 2D Target Tracking" width="260" /> | <img src="docs/images/radar-ld2410-engineering-mode.png" alt="LD2410C Stationary Lock and Gate Sensitivity" width="260" /> | <img src="docs/images/esphome-live-radar-logs.png" alt="ESPHome Live OTA Radar and Acoustic Logs" width="280" /> |
+
 ---
 
 ## 🔧 Engineering Highlights
@@ -173,6 +183,12 @@ cp ../.env.example ../.env   # Optional: add SLACK_WEBHOOK_URL for live Slack al
 pip3 install -r requirements.txt
 python3 mqtt_to_kinesis.py --demo
 ```
+
+### Verified Cloud Telemetry & Real-Time Slack Alerting
+
+| LocalStack CLI Verification (SSM + Kinesis + DynamoDB + CloudWatch) | Color-Coded `#smarthome-alerts` Slack Cards |
+| :---: | :---: |
+| <img src="docs/images/aws-localstack-terminal.png" alt="LocalStack SSM, Kinesis, DynamoDB Scan, and CloudWatch Alarms" width="480" /> | <img src="docs/images/slack-smarthome-alerts.png" alt="Color-Coded SmartHome IoT Slack Alerts" width="380" /> |
 
 ---
 
