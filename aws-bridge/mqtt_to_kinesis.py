@@ -68,15 +68,37 @@ def load_ssm_config(ssm_client) -> None:
         pass
 
 
-def send_slack_alert(node_id: str, sensor_type: str, state: str) -> None:
+def send_slack_alert(node_id: str, sensor_type: str, state: str, shard_id: str, now_iso: str) -> None:
     """Send an opt-in Slack webhook notification for high-signal occupancy/voice events."""
     if not SLACK_WEBHOOK_URL or state != "ON":
         return
     if not any(trigger in sensor_type for trigger in ALERT_TRIGGERS):
         return
 
+    if "alert" in sensor_type or "noise" in sensor_type or "sound" in sensor_type:
+        color = "#E01E5A"
+        severity = "CRITICAL"
+    elif "voice_assistant" in sensor_type:
+        color = "#36C5F0"
+        severity = "VOICE"
+    else:
+        color = "#2EB67D"
+        severity = "ACTIVE"
+
     body = json.dumps({
-        "text": f":satellite_antenna: *SmartHome IoT Alert* | `{node_id}` | `{sensor_type}` = *{state}*"
+        "attachments": [
+            {
+                "color": color,
+                "mrkdwn_in": ["text", "fields"],
+                "fallback": f"SmartHome IoT Alert | {node_id} | {sensor_type} = {state}",
+                "text": f":satellite_antenna: *SmartHome IoT Alert [{severity}]*  |  `{node_id}` (`ESP32-S3 Dual-Radar`)",
+                "fields": [
+                    {"title": "Sensor Event", "value": f"`{sensor_type}` = *{state}*", "short": True},
+                    {"title": "Cloud Pipeline", "value": f"`{KINESIS_STREAM}` -> `{DYNAMODB_TABLE}`", "short": True},
+                ],
+                "footer": f"AWS Region: {AWS_REGION}  |  Kinesis: {shard_id}  |  {now_iso[:19]}Z",
+            }
+        ]
     }).encode("utf-8")
     req = urllib.request.Request(
         SLACK_WEBHOOK_URL,
@@ -114,7 +136,7 @@ def publish_telemetry_event(kinesis_client, ddb_table, node_id: str, sensor_type
     print(f"[KINESIS -> {shard_id}] {node_id} | {sensor_type} = {state} (persisted to DynamoDB)")
 
     # 3. Optional Slack notification
-    send_slack_alert(node_id, sensor_type, state)
+    send_slack_alert(node_id, sensor_type, state, shard_id, now_iso)
 
 
 def run_demo_mode() -> None:
@@ -123,6 +145,8 @@ def run_demo_mode() -> None:
         ("node-1", "ld2450_room_tracking_target", "ON"),
         ("node-1", "ld2410_still_occupancy_presence", "ON"),
         ("node-2", "ld2410_still_sleeping_presence", "ON"),
+        ("node-2", "ld2410_elderly_inactivity_alert", "ON"),
+        ("node-3", "ld2450_zone_intrusion_alert", "ON"),
         ("node-3", "ld2450_room_tracking_target", "OFF"),
         ("node-4", "inmp441_voice_assistant_wake", "ON"),
     ]
