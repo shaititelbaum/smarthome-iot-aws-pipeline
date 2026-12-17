@@ -108,15 +108,41 @@ flowchart LR
 | **ESP32-S3-N16R8** | Dual-core MCU, dual **256k-baud** hardware UARTs + I2S + Wi-Fi 4 | Edge sensor fusion & OTA firmware (`ESP-IDF`) | **2.4GHz Wi-Fi only** (no 5GHz); shares RF spectrum, mitigated via dedicated IoT SSID |
 | **Kinesis Stream** | `PROVISIONED` (`1` shard): **1 MB/s** or **1,000 records/sec** ingress | Ordered (`node_id`), replayable cloud telemetry | Provisioned shard costs `~$0.015/hr` on real AWS; protected by CloudWatch throttling alarm |
 
-### Hardware Build & Live mmWave Calibration
+### Hardware Build: From Raw Wires to 3D-Printed Nodes
+
+<p align="center">
+  <img src="docs/images/hardware-workbench-build.jpg" alt="Hands-On Hardware Workbench: ESP32-S3, Dual mmWave Radars, INMP441 Mic and Wiring Tools" width="880" /><br />
+  <em>Hands-on bench build: wiring the ESP32-S3-N16R8 to the LD2450, LD2410C, external antenna, and INMP441 I2S microphone</em>
+</p>
 
 | 1. ESP32-S3-N16R8 MCU | 2. Dual-Radar + I2S Wiring | 3. Custom 3D-Printed Enclosure |
 | :---: | :---: | :---: |
 | <img src="docs/images/hardware-esp32-s3-board.jpg" alt="ESP32-S3-N16R8 DevKit" width="280" /> | <img src="docs/images/hardware-dual-radar-wiring.jpg" alt="Dual-Radar Prototype Wiring" width="280" /> | <img src="docs/images/hardware-3d-enclosure-node.jpg" alt="3D-Printed ESP32-S3 Sensor Node" width="280" /> |
 
-| LD2450 Multi-Target 2D Radar Cone | LD2410C Engineering Mode (Gates 0–8) | Live ESPHome OTA Telemetry Stream |
+### Live mmWave Calibration & Per-Gate Sensitivity Tuning
+
+| LD2450 Multi-Target 2D Radar Cone | LD2410C Live Engineering Mode (1.53m Lock) |
+| :---: | :---: |
+| <img src="docs/images/radar-ld2450-tracking.png" alt="LD2450 Live 2D Target Tracking" width="320" /> | <img src="docs/images/radar-ld2410-engineering-mode.png" alt="LD2410C Stationary Lock and Gate Sensitivity" width="320" /> |
+
+| Adjustable Range & Timeout Parameters (`0.75m` / `5s` / `6m`) | Per-Gate Motion & Static Energy Thresholds (`Gate 0–8`) | Desktop Serial Calibration Utility (`256k` Baud) |
 | :---: | :---: | :---: |
-| <img src="docs/images/radar-ld2450-tracking.png" alt="LD2450 Live 2D Target Tracking" width="260" /> | <img src="docs/images/radar-ld2410-engineering-mode.png" alt="LD2410C Stationary Lock and Gate Sensitivity" width="260" /> | <img src="docs/images/esphome-live-radar-logs.png" alt="ESPHome Live OTA Radar and Acoustic Logs" width="280" /> |
+| <img src="docs/images/radar-ld2410-parameters.png" alt="LD2410C Adjustable Radar Parameters" width="250" /> | <img src="docs/images/radar-ld2410-energy-thresholds.png" alt="LD2410C Per-Gate Energy Threshold Curves" width="260" /> | <img src="docs/images/radar-ld2410-desktop-tool.jpg" alt="LD2410 Desktop Serial Engineering Mode Tool" width="340" /> |
+
+### ESPHome Device Builder & Home Assistant Fleet Interface
+
+<p align="center">
+  <img src="docs/images/esphome-device-fleet.png" alt="ESPHome Device Builder 4-Node Fleet Overview" width="880" /><br />
+  <em>ESPHome Device Builder fleet view (4 configured ESP32-S3 room nodes; 2 powered during bench testing)</em>
+</p>
+
+| ESPHome Dual-UART (`ESP-IDF`) YAML Config | Live ESPHome OTA Radar & Acoustic Logs |
+| :---: | :---: |
+| <img src="docs/images/esphome-yaml-editor.png" alt="ESPHome Device Builder Dual-UART YAML Editor" width="380" /> | <img src="docs/images/esphome-live-radar-logs.png" alt="ESPHome Live OTA Radar and Acoustic Logs" width="360" /> |
+
+| Home Assistant ESPHome Integration (`4 Nodes · 128 Entities`) | Home Assistant `Node 1` Live Presence & Telemetry |
+| :---: | :---: |
+| <img src="docs/images/homeassistant-esphome-fleet.png" alt="Home Assistant ESPHome 4-Node 128-Entity Integration" width="420" /> | <img src="docs/images/homeassistant-node1-telemetry.png" alt="Home Assistant Node 1 Live Sensor Dashboard" width="460" /> |
 
 ---
 
